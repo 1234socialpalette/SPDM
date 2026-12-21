@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TodayByDept from "@/components/TodayByDept";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat, levelTone, runTone } from "@/components/ui";
 import { MONTHLY_TARGET, OPEN_STAGES, addDaysISO, ago, d, inr, monthStartISO, todayISO } from "@/lib/format";
@@ -41,6 +42,8 @@ export default async function CommandCenter() {
   return (
     <div className="space-y-5">
       <PageHead title="Good day, Shivamm" sub={greeting} />
+
+      <TodayByDept />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="card p-4 col-span-2">
