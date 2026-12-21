@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DeleteButton from "@/components/DeleteButton";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat, levelTone } from "@/components/ui";
 import { LEVELS, OPEN_STAGES, STAGES, d, inr, todayISO } from "@/lib/format";
@@ -86,7 +87,7 @@ export default async function SalesPage({ searchParams }: { searchParams: SP }) 
                     </td>
                     <td className="text-xs text-[var(--color-muted)] max-w-[280px]">{l.latest_remark}</td>
                     <td className="text-xs whitespace-nowrap">{l.deal_value ? inr(l.deal_value) : ""}</td>
-                    <td><Link href={`/sales?view=${view}&edit=${l.id}`} className="text-xs text-[var(--color-accent)] hover:underline">Edit</Link></td>
+                    <td><Link href={`/sales?view=${view}${stage ? `&stage=${encodeURIComponent(stage)}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}&edit=${l.id}`} className="text-xs text-[var(--color-accent)] hover:underline">Edit</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -124,7 +125,8 @@ function LeadForm({ lead }: { lead: Record<string, any> | null }) {
         <div className="md:col-span-2"><L label="Next action"><input name="next_action" defaultValue={v("next_action")} className="w-full" /></L></div>
         <div className="md:col-span-2"><L label={lead ? "Add remark (what happened today)" : "Remark"}><input name="new_remark" className="w-full" /></L></div>
         {lead?.latest_remark && <p className="md:col-span-4 text-xs text-[var(--color-muted)]">Latest: {lead.latest_remark}</p>}
-        <div className="md:col-span-4"><button className="btn">Save lead</button></div>
+        <div className="md:col-span-4"><button className="btn">Save lead</button>
+          {lead && <DeleteButton table="leads" id={lead.id} label="Delete lead" />}</div>
       </form>
       {lead && (
         <form action={giveAgentTask} className="mt-4 pt-4 border-t border-[var(--color-line)] flex flex-col md:flex-row gap-2">

@@ -239,3 +239,19 @@ export async function rejectApproval(f: FormData) {
   f.set("decision", "rejected");
   return decideApproval(f);
 }
+
+// ---------- Delete ----------
+const DELETABLE: Record<string, string> = {
+  leads: "/sales", tasks: "/clients", payments: "/money", expenses: "/money", content: "/content",
+};
+export async function deleteRow(f: FormData) {
+  const table = s(f, "table") ?? "";
+  const back = DELETABLE[table];
+  if (!back) throw new Error("deleteRow: table not allowed");
+  const sb = await db();
+  ok(`delete ${table}`, await sb.from(table).delete().eq("id", n(f, "id")!).select("id"), true);
+  done(back);
+  revalidatePath("/");
+  revalidatePath("/team");
+  redirect(`${back}?saved=${encodeURIComponent("Deleted")}`);
+}

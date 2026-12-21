@@ -1,3 +1,4 @@
+import DeleteButton from "@/components/DeleteButton";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat, payTone } from "@/components/ui";
 import { MONTHLY_TARGET, d, inr, monthStartISO } from "@/lib/format";
@@ -61,6 +62,7 @@ export default async function MoneyPage() {
                           <button className="btn-ghost">✓</button>
                         </form>
                       )}
+                      <form className="mt-1"><DeleteButton table="payments" id={p.id} /></form>
                     </td>
                   </tr>
                 ))}
@@ -82,8 +84,8 @@ export default async function MoneyPage() {
         </form>
         {exp?.length ? (
           <table className="tbl">
-            <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr></thead>
-            <tbody>{exp.map((e) => (<tr key={e.id}><td className="text-xs">{d(e.spent_on)}</td><td>{e.category}</td><td className="text-[var(--color-muted)]">{e.description}</td><td>{inr(e.amount)}</td></tr>))}</tbody>
+            <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th></th></tr></thead>
+            <tbody>{exp.map((e) => (<tr key={e.id}><td className="text-xs">{d(e.spent_on)}</td><td>{e.category}</td><td className="text-[var(--color-muted)]">{e.description}</td><td>{inr(e.amount)}</td><td><form><DeleteButton table="expenses" id={e.id} /></form></td></tr>))}</tbody>
           </table>
         ) : <Empty>No expenses logged this month.</Empty>}
       </Section>

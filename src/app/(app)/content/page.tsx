@@ -1,3 +1,4 @@
+import DeleteButton from "@/components/DeleteButton";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat } from "@/components/ui";
@@ -69,6 +70,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
                     <input name="enquiries" defaultValue={c.enquiries ?? ""} placeholder="Enq." className="w-16" inputMode="numeric" />
                     <button className="btn-ghost">Save</button>
                     <Badge tone={c.status === "Posted" ? "green" : c.status === "Skipped" ? "red" : "gray"}>{c.status}</Badge>
+                    <DeleteButton table="content" id={c.id} />
                   </form>
                 </li>
               ))}

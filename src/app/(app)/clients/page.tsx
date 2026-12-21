@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DeleteButton from "@/components/DeleteButton";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section } from "@/components/ui";
 import { TASK_STATUS, d, inr, todayISO } from "@/lib/format";
@@ -120,6 +121,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: SP }
                             <button className={`rounded px-2 py-0.5 text-xs whitespace-nowrap ${t.status === st ? "bg-[var(--color-accent)] text-black" : "text-[var(--color-muted)] hover:text-white"}`}>{st}</button>
                           </form>
                         ))}
+                        <form className="ml-2"><DeleteButton table="tasks" id={t.id} /></form>
                       </div>
                     </td>
                   </tr>
