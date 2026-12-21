@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat, levelTone, runTone } from "@/components/ui";
 import { MONTHLY_TARGET, OPEN_STAGES, addDaysISO, ago, d, inr, monthStartISO, todayISO } from "@/lib/format";
-import { decideApproval, setTaskStatus } from "../actions";
+import { approveApproval, decideApproval, rejectApproval, setTaskStatus } from "../actions";
 
 export default async function CommandCenter() {
   const sb = await createClient();
@@ -82,8 +82,8 @@ export default async function CommandCenter() {
                   {ap.details && <div className="text-xs text-[var(--color-muted)] mt-1 line-clamp-2">{ap.details}</div>}
                   <form action={decideApproval} className="flex gap-2 mt-2">
                     <input type="hidden" name="id" value={ap.id} />
-                    <button name="decision" value="approved" className="btn">Approve</button>
-                    <button name="decision" value="rejected" className="btn-ghost">Reject</button>
+                    <button formAction={approveApproval} className="btn">Approve</button>
+                    <button formAction={rejectApproval} className="btn-ghost">Reject</button>
                   </form>
                 </li>
               ))}
@@ -98,7 +98,8 @@ export default async function CommandCenter() {
                 <li key={t.id} className="py-2 flex items-start gap-3">
                   <form action={setTaskStatus}>
                     <input type="hidden" name="id" value={t.id} />
-                    <button name="status" value="Done" title="Mark done" className="mt-0.5 h-4 w-4 rounded border border-[var(--color-line)] hover:border-emerald-400" />
+                    <input type="hidden" name="status" value="Done" />
+                    <button title="Mark done" className="mt-0.5 h-4 w-4 rounded border border-[var(--color-line)] hover:border-emerald-400" />
                   </form>
                   <div className="min-w-0 flex-1">
                     <div className="text-sm">{t.title}</div>

@@ -227,3 +227,12 @@ export async function saveContent(f: FormData) {
   else ok("insert content", await sb.from("content").insert(row));
   done("/content");
 }
+
+export async function approveApproval(f: FormData) {
+  f.set("decision", "approved");
+  return decideApproval(f);
+}
+export async function rejectApproval(f: FormData) {
+  f.set("decision", "rejected");
+  return decideApproval(f);
+}

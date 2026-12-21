@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section } from "@/components/ui";
 import { dt } from "@/lib/format";
-import { decideApproval } from "../../actions";
+import { approveApproval, decideApproval, rejectApproval } from "../../actions";
 
 export default async function ApprovalsPage() {
   const sb = await createClient();
@@ -30,8 +30,8 @@ export default async function ApprovalsPage() {
                   <input type="hidden" name="id" value={ap.id} />
                   <input name="note" placeholder="Optional note for the agent (e.g. 'max 10%, only if paid today')" className="flex-1" />
                   <div className="flex gap-2">
-                    <button name="decision" value="approved" className="btn">Approve</button>
-                    <button name="decision" value="rejected" className="btn-ghost">Reject</button>
+                    <button formAction={approveApproval} className="btn">Approve</button>
+                    <button formAction={rejectApproval} className="btn-ghost">Reject</button>
                   </div>
                 </form>
               </li>

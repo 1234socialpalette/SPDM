@@ -112,12 +112,15 @@ export default async function ClientsPage({ searchParams }: { searchParams: SP }
                     <td><Badge tone={t.priority === 1 ? "red" : t.priority === 2 ? "gold" : "gray"}>{t.priority}</Badge></td>
                     <td className={`text-xs whitespace-nowrap ${t.status !== "Done" && t.deadline && t.deadline < today ? "text-red-300" : ""}`}>{d(t.deadline)}</td>
                     <td>
-                      <form action={setTaskStatus} className="flex gap-1">
-                        <input type="hidden" name="id" value={t.id} />
+                      <div className="flex gap-1">
                         {TASK_STATUS.map((st) => (
-                          <button key={st} name="status" value={st} className={`rounded px-2 py-0.5 text-xs whitespace-nowrap ${t.status === st ? "bg-[var(--color-accent)] text-black" : "text-[var(--color-muted)] hover:text-white"}`}>{st}</button>
+                          <form key={st} action={setTaskStatus}>
+                            <input type="hidden" name="id" value={t.id} />
+                            <input type="hidden" name="status" value={st} />
+                            <button className={`rounded px-2 py-0.5 text-xs whitespace-nowrap ${t.status === st ? "bg-[var(--color-accent)] text-black" : "text-[var(--color-muted)] hover:text-white"}`}>{st}</button>
+                          </form>
                         ))}
-                      </form>
+                      </div>
                     </td>
                   </tr>
                 ))}
