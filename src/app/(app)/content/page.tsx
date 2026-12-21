@@ -8,15 +8,16 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const { week } = await searchParams;
   const offset = Number(week ?? 0);
   const today = todayISO();
-  const from = addDaysISO(today, offset * 7 - 1);
-  const to = addDaysISO(from, 7);
+  const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7; // 0 = Monday
+  const from = addDaysISO(today, offset * 7 - dow);
+  const to = addDaysISO(from, 6);
   const sb = await createClient();
   const { data: items } = await sb.from("content").select("*").gte("publish_on", from).lte("publish_on", to).order("publish_on").order("format");
   const posted = items?.filter((i) => i.status === "Posted").length ?? 0;
   const reach = items?.reduce((a, i) => a + (i.reach ?? 0), 0) ?? 0;
   const enq = items?.reduce((a, i) => a + (i.enquiries ?? 0), 0) ?? 0;
 
-  const days = Array.from({ length: 8 }, (_, i) => addDaysISO(from, i));
+  const days = Array.from({ length: 7 }, (_, i) => addDaysISO(from, i));
 
   return (
     <div className="space-y-5">

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/format";
 
@@ -126,6 +127,7 @@ export async function saveLead(f: FormData) {
     ok("saveLead", await sb.from("leads").insert(row));
   }
   done("/sales");
+  redirect(`/sales?saved=${encodeURIComponent(id ? "Lead saved" : "Lead added")}`);
 }
 
 // ---------- Clients ----------
@@ -148,6 +150,7 @@ export async function saveClient(f: FormData) {
   if (id) ok("saveClient", await sb.from("clients").update(row).eq("id", id).select("id"), true);
   else ok("insert clients", await sb.from("clients").insert(row));
   done("/clients");
+  redirect(`/clients?saved=${encodeURIComponent(id ? "Client saved" : "Client added")}${id ? `&client=${id}` : ""}`);
 }
 
 // ---------- Tasks ----------

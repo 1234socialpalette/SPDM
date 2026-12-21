@@ -21,6 +21,7 @@ export default async function CommandCenter() {
     sb.from("content").select("*").eq("publish_on", today),
     sb.from("agent_jobs").select("*").in("status", ["queued", "running"]),
   ]);
+  const { count: lateCount } = await sb.from("tasks").select("id", { count: "exact", head: true }).neq("status", "Done").lt("deadline", today);
 
   const lastRun = new Map<string, { status: string; summary: string | null; started_at: string }>();
   // latest run per agent (any day) for the strip
@@ -32,7 +33,7 @@ export default async function CommandCenter() {
   const dueWeek = (pays.data ?? []).filter((p) => p.status === "Due this week");
   const overdueAmt = overdue.reduce((a, p) => a + Number(p.balance || 0), 0);
   const dueWeekAmt = dueWeek.reduce((a, p) => a + Number(p.balance || 0), 0);
-  const lateTasks = (openTasks.data ?? []).filter((t) => t.deadline && t.deadline < today).length;
+  const lateTasks = lateCount ?? 0;
   const pct = Math.min(100, Math.round((collected / MONTHLY_TARGET) * 100));
 
   const greeting = new Date().toLocaleString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" });

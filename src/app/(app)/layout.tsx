@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Nav from "@/components/Nav";
+import Saved from "@/components/Saved";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
 
@@ -28,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       <main className="flex-1 p-4 md:p-8 max-w-[1400px]">{children}</main>
+      <Suspense fallback={null}><Saved /></Suspense>
     </div>
   );
 }
