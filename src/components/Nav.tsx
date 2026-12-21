@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const items = [
   { href: "/", label: "Command Center", icon: "◎" },
+  { href: "/team", label: "Team", icon: "◉" },
   { href: "/agents", label: "AI Team", icon: "✦" },
   { href: "/approvals", label: "Approvals", icon: "✓" },
   { href: "/sales", label: "Sales", icon: "☎" },
