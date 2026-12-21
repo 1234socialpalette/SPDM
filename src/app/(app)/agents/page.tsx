@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, runTone } from "@/components/ui";
 import { ago, dt } from "@/lib/format";
-import { cancelJob, giveAgentTask, runAgentNow, toggleAgent } from "../../actions";
+import { cancelJob, giveAgentTask, requestSchedule, runAgentNow, toggleAgent } from "../../actions";
 
 export default async function AgentsPage() {
   const sb = await createClient();
@@ -16,7 +16,10 @@ export default async function AgentsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHead title="AI Team" sub="Turn agents on/off, run them now, or give them a job. Jobs are picked up within the hour (9 AM–9 PM)." />
+      <PageHead title="AI Team" sub="Every agent starts OFF. Press Schedule to ask Claude to set up its daily run, then turn it On. Run now and jobs are picked up by the Job Dispatcher once it is scheduled." />
+      <div className="card p-4 text-sm text-[var(--color-muted)]">
+        <b className="text-white">How starting works:</b> 1) press <b className="text-white">Schedule</b> on an agent → 2) open Claude and say <i>&quot;start the requested agents&quot;</i> → Claude creates the scheduled task and marks it <Badge tone="green">Scheduled</Badge> → 3) press <b className="text-white">Turn on</b>. Turning an agent off makes it skip its runs immediately.
+      </div>
 
       <Section title="Give the team a job">
         <form action={giveAgentTask} className="grid md:grid-cols-[220px_1fr_auto] gap-2">
@@ -46,6 +49,9 @@ export default async function AgentsPage() {
                           {a.name}
                           {a.enabled ? <Badge tone="green">On</Badge> : <Badge>Off</Badge>}
                           {a.needs_laptop && <Badge tone="blue">needs laptop</Badge>}
+                          <Badge tone={a.schedule_status === "scheduled" ? "green" : a.schedule_status === "requested" ? "gold" : "gray"}>
+                            {a.schedule_status === "scheduled" ? "Scheduled" : a.schedule_status === "requested" ? "Schedule requested" : a.schedule_status === "paused" ? "Paused" : "Not scheduled"}
+                          </Badge>
                         </div>
                         <div className="text-xs text-[var(--color-muted)] mt-1">{a.description}</div>
                         <div className="text-xs mt-2">⏰ {a.schedule_text}</div>
@@ -55,6 +61,12 @@ export default async function AgentsPage() {
                           <input type="hidden" name="id" value={a.id} />
                           <input type="hidden" name="enabled" value={String(!a.enabled)} />
                           <button className="btn-ghost w-full justify-center">{a.enabled ? "Turn off" : "Turn on"}</button>
+                        </form>
+                        <form action={requestSchedule}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <input type="hidden" name="schedule_text" value={a.schedule_text ?? ""} />
+                          <input type="hidden" name="want" value={a.schedule_status === "scheduled" || a.schedule_status === "requested" ? "unschedule" : "schedule"} />
+                          <button className="btn-ghost w-full justify-center">{a.schedule_status === "scheduled" || a.schedule_status === "requested" ? "Unschedule" : "Schedule"}</button>
                         </form>
                         {a.id !== "dispatcher" && (
                           <form action={runAgentNow}>

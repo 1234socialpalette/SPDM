@@ -24,6 +24,10 @@ $$;
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  -- Only allowed emails may create an account (add team emails here later).
+  if lower(new.email) not in ('contact.socialpalette@gmail.com') then
+    raise exception 'Sign-ups are closed for this email';
+  end if;
   if not exists (select 1 from public.profiles) then
     insert into public.profiles (id, full_name, role)
     values (new.id, coalesce(new.raw_user_meta_data->>'full_name', 'Shivamm'), 'owner');
@@ -177,7 +181,8 @@ create table if not exists public.agents (
   department text not null,         -- CEO, Sales, Marketing, Operations, Growth
   description text,
   schedule_text text,               -- human readable, e.g. 'Mon-Sat 8:43 AM'
-  enabled boolean not null default true,
+  enabled boolean not null default false,       -- every agent starts OFF
+  schedule_status text not null default 'not_scheduled' check (schedule_status in ('not_scheduled','requested','scheduled','paused')),
   needs_laptop boolean not null default false,
   trigger_id text,                  -- Claude scheduled task id
   sort int not null default 100,
@@ -215,7 +220,7 @@ create index if not exists approvals_status_idx on public.approvals (status, cre
 create table if not exists public.agent_jobs (
   id bigint generated always as identity primary key,
   agent_id text references public.agents(id) on delete set null,
-  kind text not null default 'task' check (kind in ('run_now','task')),
+  kind text not null default 'task' check (kind in ('run_now','task','schedule','unschedule')),
   instruction text,
   related_type text,
   related_id bigint,

@@ -42,6 +42,19 @@ export async function runAgentNow(f: FormData) {
   done("/agents");
 }
 
+export async function requestSchedule(f: FormData) {
+  const sb = await db();
+  const id = s(f, "id")!;
+  const want = s(f, "want") === "unschedule" ? "unschedule" : "schedule";
+  await sb.from("agent_jobs").insert({
+    agent_id: id,
+    kind: want,
+    instruction: want === "schedule" ? `Create the scheduled task for this agent (${s(f, "schedule_text") ?? ""})` : "Pause/remove this agent's scheduled task",
+  });
+  await sb.from("agents").update({ schedule_status: want === "schedule" ? "requested" : "paused" }).eq("id", id);
+  done("/agents");
+}
+
 export async function giveAgentTask(f: FormData) {
   const sb = await db();
   const instruction = s(f, "instruction");
