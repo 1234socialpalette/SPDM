@@ -51,3 +51,7 @@ export const LEVELS = ["Hot", "Warm", "Cold", "Junk"] as const;
 export const TASK_STATUS = ["To Do", "In Progress", "Waiting", "Done"] as const;
 export const CONTENT_STATUS = ["To Do", "Script ready", "Shot", "Edited", "Posted", "Skipped"] as const;
 export const MONTHLY_TARGET = 300000;
+
+export const LOST_REASONS = ["Budget", "Went with another agency", "Ghosted / no response", "Not clear / unsure", "Plan cancelled (client side)", "Not needed", "Timing - later", "Junk / not a real lead", "Other"] as const;
+export const WON_REASONS = ["Price / offer", "Trust in founder", "Portfolio / past work", "Referral", "Speed / fast delivery", "Other"] as const;
+export const HIDE_CLOSED_AFTER_DAYS = 45;

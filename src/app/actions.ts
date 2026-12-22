@@ -106,7 +106,7 @@ export async function saveLead(f: FormData) {
   const remark = s(f, "new_remark");
   const row = pick(
     f,
-    ["name", "business", "phone", "email", "service", "source", "level", "stage", "industry", "city", "next_follow_up", "next_action"],
+    ["name", "business", "phone", "email", "service", "source", "level", "stage", "industry", "city", "next_follow_up", "next_action", "lost_reason", "won_reason", "proposal_url"],
     ["deal_value"]
   );
 

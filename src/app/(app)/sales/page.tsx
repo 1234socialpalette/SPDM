@@ -2,7 +2,7 @@ import Link from "next/link";
 import DeleteButton from "@/components/DeleteButton";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat, levelTone } from "@/components/ui";
-import { LEVELS, OPEN_STAGES, STAGES, d, inr, todayISO } from "@/lib/format";
+import { HIDE_CLOSED_AFTER_DAYS, LEVELS, LOST_REASONS, OPEN_STAGES, STAGES, WON_REASONS, addDaysISO, d, inr, todayISO } from "@/lib/format";
 import { giveAgentTask, saveLead } from "../../actions";
 
 type SP = Promise<{ view?: string; stage?: string; q?: string; edit?: string; add?: string }>;
@@ -12,7 +12,9 @@ export default async function SalesPage({ searchParams }: { searchParams: SP }) 
   const sb = await createClient();
   const today = todayISO();
 
-  let query = sb.from("leads").select("*");
+  const hideBefore = addDaysISO(today, -HIDE_CLOSED_AFTER_DAYS);
+  // Lost / Junk leads disappear from lists 45 days after they were closed (they stay in the tracker).
+  let query = sb.from("leads").select("*").or(`stage.not.in.(Lost,Junk),closed_date.is.null,closed_date.gte.${hideBefore}`);
   if (view === "due") query = query.in("stage", OPEN_STAGES as unknown as string[]).lte("next_follow_up", today);
   if (view === "open") query = query.in("stage", OPEN_STAGES as unknown as string[]);
   if (view === "won") query = query.eq("stage", "Closed Won");
@@ -21,12 +23,24 @@ export default async function SalesPage({ searchParams }: { searchParams: SP }) 
   if (qs) query = query.or(`name.ilike.%${qs}%,business.ilike.%${qs}%,phone.ilike.%${qs}%,code.ilike.%${qs}%`);
   const [{ data: leads }, { data: all }] = await Promise.all([
     query.order("next_follow_up", { ascending: true, nullsFirst: false }).limit(300),
-    sb.from("leads").select("stage, level, deal_value"),
+    sb.from("leads").select("stage, level, deal_value, closed_date, lost_reason, won_reason"),
   ]);
   const editing = edit ? (await sb.from("leads").select("*").eq("id", Number(edit)).single()).data : null;
 
   const counts = new Map<string, number>();
-  all?.forEach((l) => counts.set(l.stage, (counts.get(l.stage) ?? 0) + 1));
+  const visible = (all ?? []).filter((l) => !["Lost", "Junk"].includes(l.stage) || !l.closed_date || l.closed_date >= hideBefore);
+  visible.forEach((l) => counts.set(l.stage, (counts.get(l.stage) ?? 0) + 1));
+  const tally = (rows: typeof all, key: "lost_reason" | "won_reason") => {
+    const m = new Map<string, number>();
+    (rows ?? []).forEach((l) => { const k = (l[key] as string | null) || "Not recorded"; m.set(k, (m.get(k) ?? 0) + 1); });
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const lostRows = (all ?? []).filter((l) => ["Lost", "Junk"].includes(l.stage));
+  const wonRows = (all ?? []).filter((l) => l.stage === "Closed Won");
+  const talkRows = OPEN_STAGES.map((s) => {
+    const rows = (all ?? []).filter((l) => l.stage === s);
+    return [s, rows.length, rows.reduce((a, l) => a + Number(l.deal_value || 0), 0)] as const;
+  }).filter(([, n]) => n > 0);
   const pipeline = (all ?? []).filter((l) => ["Proposal", "Negotiation"].includes(l.stage)).reduce((a, l) => a + Number(l.deal_value || 0), 0);
   const hot = (all ?? []).filter((l) => l.level === "Hot" && OPEN_STAGES.includes(l.stage)).length;
 
@@ -53,6 +67,24 @@ export default async function SalesPage({ searchParams }: { searchParams: SP }) 
 
       {(editing || add) && <LeadForm lead={editing} />}
 
+      <Section title="Why leads are won, lost or still in talks">
+        <div className="grid md:grid-cols-3 gap-4 text-sm">
+          <div>
+            <div className="text-xs text-[var(--color-muted)] mb-2">✅ Won ({wonRows.length})</div>
+            {wonRows.length ? tally(wonRows, "won_reason").map(([r, n]) => <Row key={r} label={r} n={n} total={wonRows.length} tone="#22c55e" />) : <Empty>No won deals yet.</Empty>}
+          </div>
+          <div>
+            <div className="text-xs text-[var(--color-muted)] mb-2">❌ Lost / Junk ({lostRows.length})</div>
+            {tally(lostRows, "lost_reason").map(([r, n]) => <Row key={r} label={r} n={n} total={lostRows.length} tone="#ef4444" />)}
+          </div>
+          <div>
+            <div className="text-xs text-[var(--color-muted)] mb-2">💬 In talks ({talkRows.reduce((a, [, n]) => a + n, 0)})</div>
+            {talkRows.map(([s, n, v]) => <Row key={s} label={`${s}${v ? ` · ${inr(v)}` : ""}`} n={n} total={Math.max(...talkRows.map(([, x]) => x))} tone="#eab308" />)}
+          </div>
+        </div>
+        <p className="text-xs text-[var(--color-muted)] mt-3">Lost and Junk leads leave the lists {HIDE_CLOSED_AFTER_DAYS} days after they are closed, but stay counted here.</p>
+      </Section>
+
       <Section
         title="Leads"
         right={
@@ -76,7 +108,8 @@ export default async function SalesPage({ searchParams }: { searchParams: SP }) 
                   <tr key={l.id}>
                     <td>
                       <div className="font-medium">{l.name}</div>
-                      <div className="text-xs text-[var(--color-muted)]">{l.code} · {l.business ?? ""} {l.phone ? `· ${l.phone}` : ""}</div>
+                      <div className="text-xs text-[var(--color-muted)]">{l.code} · {l.business ?? ""} {l.phone ? `· ${l.phone}` : ""}{l.proposal_url && <> · <a href={l.proposal_url} target="_blank" className="text-[var(--color-accent)]">proposal</a></>}</div>
+                      {l.lost_reason && ["Lost", "Junk"].includes(l.stage) && <div className="text-xs text-red-300">{l.lost_reason}</div>}
                     </td>
                     <td className="text-xs">{l.service}<div className="text-[var(--color-muted)]">{l.source}</div></td>
                     <td><Badge tone={levelTone(l.level)}>{l.level ?? "—"}</Badge></td>
@@ -122,6 +155,13 @@ function LeadForm({ lead }: { lead: Record<string, any> | null }) {
         </L>
         <L label="Deal value (₹)"><input name="deal_value" defaultValue={v("deal_value")} inputMode="numeric" /></L>
         <L label="Next follow-up"><input type="date" name="next_follow_up" defaultValue={v("next_follow_up")} /></L>
+        <L label="Lost / Junk reason">
+          <select name="lost_reason" defaultValue={v("lost_reason")}><option value="">—</option>{LOST_REASONS.map((x) => <option key={x}>{x}</option>)}</select>
+        </L>
+        <L label="Won reason">
+          <select name="won_reason" defaultValue={v("won_reason")}><option value="">—</option>{WON_REASONS.map((x) => <option key={x}>{x}</option>)}</select>
+        </L>
+        <div className="md:col-span-2"><L label="Proposal link"><input name="proposal_url" defaultValue={v("proposal_url")} placeholder="Google Doc / PDF link" className="w-full" /></L></div>
         <div className="md:col-span-2"><L label="Next action"><input name="next_action" defaultValue={v("next_action")} className="w-full" /></L></div>
         <div className="md:col-span-2"><L label={lead ? "Add remark (what happened today)" : "Remark"}><input name="new_remark" className="w-full" /></L></div>
         {lead?.latest_remark && <p className="md:col-span-4 text-xs text-[var(--color-muted)]">Latest: {lead.latest_remark}</p>}
@@ -150,5 +190,14 @@ function L({ label, children }: { label: string; children: React.ReactNode }) {
       <span className="text-xs text-[var(--color-muted)]">{label}</span>
       {children}
     </label>
+  );
+}
+
+function Row({ label, n, total, tone }: { label: string; n: number; total: number; tone: string }) {
+  return (
+    <div className="mb-2">
+      <div className="flex justify-between text-xs"><span>{label}</span><span className="text-[var(--color-muted)]">{n}</span></div>
+      <div className="h-1.5 rounded bg-[var(--color-panel2)] mt-1"><div className="h-1.5 rounded" style={{ width: `${Math.round((n / Math.max(total, 1)) * 100)}%`, background: tone }} /></div>
+    </div>
   );
 }
