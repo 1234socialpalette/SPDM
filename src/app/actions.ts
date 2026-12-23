@@ -226,6 +226,27 @@ export async function addExpense(f: FormData) {
   done("/money");
 }
 
+// Mark one fixed monthly cost (rent, wifi...) as paid for a month: logs it as an expense.
+export async function payFixed(f: FormData) {
+  const sb = await db();
+  const id = n(f, "fixed_id");
+  const month = s(f, "for_month");
+  if (!id || !month) throw new Error("payFixed: missing cost or month");
+  const { data: fx } = await sb.from("fixed_expenses").select("name, category, amount").eq("id", id).single();
+  const { data: already } = await sb.from("expenses").select("id").eq("fixed_id", id).eq("for_month", month).limit(1);
+  if (already?.length) throw new Error("This cost is already marked paid for that month.");
+  ok("payFixed", await sb.from("expenses").insert({
+    spent_on: todayISO(),
+    category: fx?.category ?? "Office",
+    description: `${fx?.name ?? "Fixed cost"} (${month.slice(0, 7)})`,
+    amount: n(f, "amount") ?? Number(fx?.amount ?? 0),
+    fixed_id: id,
+    for_month: month,
+  }));
+  revalidatePath("/money");
+  redirect(`/money?saved=${encodeURIComponent((fx?.name ?? "Cost") + " marked paid")}`);
+}
+
 // ---------- Content ----------
 export async function saveContent(f: FormData) {
   const sb = await db();

@@ -1,10 +1,11 @@
+import Link from "next/link";
 import DeleteButton from "@/components/DeleteButton";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat, payTone } from "@/components/ui";
 import { MONTHLY_TARGET, d, inr, monthStartISO } from "@/lib/format";
-import { addExpense, receivePayment, savePayment, setBankBalance } from "../../actions";
+import { addExpense, payFixed, receivePayment, savePayment, setBankBalance } from "../../actions";
 import { BUFFER, bankPosition } from "@/lib/bank";
-import { dt } from "@/lib/format";
+import { dt, todayISO } from "@/lib/format";
 
 export default async function MoneyPage() {
   const sb = await createClient();
@@ -21,9 +22,23 @@ export default async function MoneyPage() {
   const spent = (exp ?? []).reduce((a, e) => a + Number(e.amount || 0), 0);
   const bank = await bankPosition(sb);
 
+  // Fixed monthly costs: check the next 1st (today if it is the 1st).
+  const t = todayISO();
+  const [ty, tm, td] = t.split("-").map(Number);
+  const nextFirst = td === 1 ? t : new Date(Date.UTC(tm === 12 ? ty + 1 : ty, tm === 12 ? 0 : tm, 1)).toISOString().slice(0, 10);
+  const [{ data: fixed }, { data: fixedPaid }] = await Promise.all([
+    sb.from("fixed_expenses").select("*").eq("active", true).order("amount", { ascending: false }),
+    sb.from("expenses").select("fixed_id").eq("for_month", nextFirst),
+  ]);
+  const paidIds = new Set((fixedPaid ?? []).map((e) => e.fixed_id));
+  const fixedTotal = (fixed ?? []).reduce((a, x) => a + Number(x.amount || 0), 0);
+  const fixedUnpaid = (fixed ?? []).filter((x) => !paidIds.has(x.id)).reduce((a, x) => a + Number(x.amount || 0), 0);
+  const afterFixed = bank ? bank.free - fixedUnpaid : null;
+  const monthLabel = new Date(nextFirst + "T00:00:00").toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+
   return (
     <div className="space-y-5">
-      <PageHead title="Money" sub="Visible only to the owner." />
+      <PageHead title="Money" sub="Visible only to the owner." right={<a href="/backup" className="btn-ghost text-xs">⬇ Download data backup</a>} />
       <div className="card p-4 grid md:grid-cols-[1fr_1fr_1fr_auto] gap-4 items-end">
         <div>
           <div className="text-xs text-[var(--color-muted)]">Bank balance (now, estimated)</div>
@@ -42,6 +57,40 @@ export default async function MoneyPage() {
           <input name="balance" placeholder="Actual bank ₹" inputMode="decimal" className="w-32" required />
           <button className="btn-ghost">Update</button>
         </form>
+      </div>
+      <div className="card p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <div className="font-semibold">Monthly fixed costs · {monthLabel}</div>
+            <div className="text-xs text-[var(--color-muted)]">Paid on the 1st. Total {inr(fixedTotal)} a month · still to pay for {monthLabel}: {inr(fixedUnpaid)}</div>
+          </div>
+          {afterFixed !== null && (
+            fixedUnpaid === 0 ? <Badge tone="green">All paid ✓</Badge>
+            : afterFixed >= 0 ? <Badge tone="green">Ready ✓ · {inr(afterFixed)} free after paying</Badge>
+            : <Badge tone="red">Short by {inr(-afterFixed)} (without touching the {inr(BUFFER)} buffer)</Badge>
+          )}
+        </div>
+        <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {(fixed ?? []).map((x) => {
+            const isPaid = paidIds.has(x.id);
+            return (
+              <div key={x.id} className={`rounded-lg border p-3 ${isPaid ? "border-emerald-500/30 bg-emerald-500/5" : "border-[var(--color-line)]"}`}>
+                <div className="flex justify-between text-sm"><span>{x.name}</span><span className="font-semibold">{inr(x.amount)}{x.is_estimate ? " ~" : ""}</span></div>
+                <div className="mt-2">
+                  {isPaid ? <span className="text-xs text-emerald-400">Paid for {monthLabel}</span> : (
+                    <form action={payFixed} className="flex gap-1">
+                      <input type="hidden" name="fixed_id" value={x.id} />
+                      <input type="hidden" name="for_month" value={nextFirst} />
+                      <input name="amount" defaultValue={x.amount} className="w-24 text-xs" inputMode="numeric" />
+                      <button className="btn-ghost text-xs">Mark paid</button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-2 text-[11px] text-[var(--color-muted)]">~ = estimate. “Ready” means free-to-spend money covers what is still unpaid, keeping the buffer safe.</div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="Collected this month" value={inr(collected)} hint={`Target ${inr(MONTHLY_TARGET)}`} tone="good" />
@@ -64,7 +113,7 @@ export default async function MoneyPage() {
         {pays?.length ? (
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th>Client</th><th>Details</th><th>Due</th><th>Amount</th><th>Received</th><th>Balance</th><th>Status</th><th>Mark received</th></tr></thead>
+              <thead><tr><th>Client</th><th>Details</th><th>Due</th><th>Amount</th><th>Received</th><th>Balance</th><th>Status</th><th>Invoice</th><th>Mark received</th></tr></thead>
               <tbody>
                 {pays.map((p) => (
                   <tr key={p.id}>
@@ -75,6 +124,7 @@ export default async function MoneyPage() {
                     <td className="text-xs">{inr(p.received)}{p.received_on && <div className="text-[var(--color-muted)]">{d(p.received_on)}</div>}</td>
                     <td>{inr(p.balance)}</td>
                     <td><Badge tone={payTone(p.status)}>{p.status}</Badge></td>
+                    <td><Link href={`/invoice/${p.id}`} className="btn-ghost text-xs whitespace-nowrap">⬇ Invoice</Link></td>
                     <td>
                       {p.status !== "Paid" && (
                         <form action={receivePayment} className="flex gap-1">
