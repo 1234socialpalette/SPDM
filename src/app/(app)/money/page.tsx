@@ -2,7 +2,9 @@ import DeleteButton from "@/components/DeleteButton";
 import { createClient } from "@/lib/supabase/server";
 import { Badge, Empty, PageHead, Section, Stat, payTone } from "@/components/ui";
 import { MONTHLY_TARGET, d, inr, monthStartISO } from "@/lib/format";
-import { addExpense, receivePayment, savePayment } from "../../actions";
+import { addExpense, receivePayment, savePayment, setBankBalance } from "../../actions";
+import { BUFFER, bankPosition } from "@/lib/bank";
+import { dt } from "@/lib/format";
 
 export default async function MoneyPage() {
   const sb = await createClient();
@@ -17,10 +19,30 @@ export default async function MoneyPage() {
   const overdue = pending.filter((p) => p.status === "Overdue").reduce((a, p) => a + Number(p.balance || 0), 0);
   const toCollect = pending.reduce((a, p) => a + Number(p.balance || 0), 0);
   const spent = (exp ?? []).reduce((a, e) => a + Number(e.amount || 0), 0);
+  const bank = await bankPosition(sb);
 
   return (
     <div className="space-y-5">
       <PageHead title="Money" sub="Visible only to the owner." />
+      <div className="card p-4 grid md:grid-cols-[1fr_1fr_1fr_auto] gap-4 items-end">
+        <div>
+          <div className="text-xs text-[var(--color-muted)]">Bank balance (now, estimated)</div>
+          <div className="text-2xl font-semibold mt-1">{bank ? inr(bank.now) : "—"}</div>
+          {bank && <div className="text-xs text-[var(--color-muted)]">You entered {inr(bank.entered)} on {dt(bank.asOf)}{bank.received || bank.spent ? ` · +${inr(bank.received)} in, −${inr(bank.spent)} out since` : ""}</div>}
+        </div>
+        <div>
+          <div className="text-xs text-[var(--color-muted)]">Buffer (never touch)</div>
+          <div className="text-2xl font-semibold mt-1">{inr(BUFFER)}</div>
+        </div>
+        <div>
+          <div className="text-xs text-[var(--color-muted)]">Free to spend</div>
+          <div className={`text-2xl font-semibold mt-1 ${bank && bank.free < 0 ? "text-red-400" : bank && bank.free < 25000 ? "text-[var(--color-gold)]" : "text-emerald-400"}`}>{bank ? inr(bank.free) : "—"}</div>
+        </div>
+        <form action={setBankBalance} className="flex gap-2">
+          <input name="balance" placeholder="Actual bank ₹" inputMode="decimal" className="w-32" required />
+          <button className="btn-ghost">Update</button>
+        </form>
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Stat label="Collected this month" value={inr(collected)} hint={`Target ${inr(MONTHLY_TARGET)}`} tone="good" />
         <Stat label="Still to collect" value={inr(toCollect)} hint={`${pending.length} payments`} tone="warn" />

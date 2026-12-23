@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Badge, levelTone } from "@/components/ui";
 import { OPEN_STAGES, addDaysISO, d, inr, todayISO } from "@/lib/format";
 import { setTaskStatus } from "@/app/actions";
+import { bankPosition } from "@/lib/bank";
 
 type Dept = "Sales" | "Marketing" | "Operations" | "Finance";
 const DEPTS: { key: Dept; icon: string; empty: string }[] = [
@@ -32,6 +33,7 @@ export default async function TodayByDept() {
     sb.from("content").select("id, format, title, status").eq("publish_on", today).neq("status", "Posted"),
   ]);
 
+  const bank = await bankPosition(sb);
   const byDept = new Map<Dept, NonNullable<typeof tasks.data>>();
   (tasks.data ?? []).forEach((t) => {
     const k = deptOf(t);
@@ -60,6 +62,11 @@ export default async function TodayByDept() {
                 <div className="text-sm font-medium">{icon} {key}</div>
                 <Badge tone={count(key) ? "gold" : "green"}>{count(key)}</Badge>
               </div>
+              {key === "Finance" && bank && (
+                <Link href="/money" className={`block text-xs mb-2 ${bank.free < 0 ? "text-red-300" : bank.free < 25000 ? "text-[var(--color-gold)]" : "text-emerald-300"}`}>
+                  Bank {inr(bank.now)} · free to spend {inr(bank.free)}
+                </Link>
+              )}
               <ul className="space-y-2 text-sm">
                 {list.map((t) => (
                   <li key={`t${t.id}`} className="flex gap-2">

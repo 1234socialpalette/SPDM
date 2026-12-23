@@ -255,3 +255,11 @@ export async function deleteRow(f: FormData) {
   revalidatePath("/team");
   redirect(`${back}?saved=${encodeURIComponent("Deleted")}`);
 }
+
+// ---------- Bank balance ----------
+export async function setBankBalance(f: FormData) {
+  const sb = await db();
+  ok("setBankBalance", await sb.from("bank_balance").insert({ balance: n(f, "balance") ?? 0, note: s(f, "note") }));
+  done("/money");
+  redirect(`/money?saved=${encodeURIComponent("Bank balance updated")}`);
+}
