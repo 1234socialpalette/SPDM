@@ -201,10 +201,15 @@ export async function receivePayment(f: FormData) {
   const sb = await db();
   const id = n(f, "id")!;
   const amount = n(f, "amount") ?? 0;
-  const { data: cur } = await sb.from("payments").select("received").eq("id", id).single();
+  const { data: cur } = await sb.from("payments").select("received, amount_due").eq("id", id).single();
+  const already = Number(cur?.received ?? 0);
+  const due = Number(cur?.amount_due ?? 0);
+  // Guard against a double click: never record more than the amount due.
+  if (due > 0 && already >= due) throw new Error("This payment is already fully received.");
+  const total = due > 0 ? Math.min(already + amount, due) : already + amount;
   ok("receivePayment", await sb
     .from("payments")
-    .update({ received: Number(cur?.received ?? 0) + amount, received_on: todayISO(), mode: s(f, "mode") })
+    .update({ received: total, received_on: todayISO(), mode: s(f, "mode") })
     .eq("id", id).select("id"), true);
   done("/money");
 }
