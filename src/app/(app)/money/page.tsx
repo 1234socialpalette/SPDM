@@ -76,7 +76,7 @@ export default async function MoneyPage() {
         <form action={addExpense} className="grid md:grid-cols-[140px_170px_1fr_120px_auto] gap-2 mb-4 text-sm">
           <input type="date" name="spent_on" />
           <select name="category" defaultValue="Tools">
-            {["Freelancer", "Tools", "Meta Ads", "Domain/Hosting", "Salary", "Office", "Tax", "Other"].map((c) => <option key={c}>{c}</option>)}
+            {["Freelancer", "Influencer payout", "Tools", "Meta Ads", "Domain/Hosting", "Salary", "Office", "Tax", "Other"].map((c) => <option key={c}>{c}</option>)}
           </select>
           <input name="description" placeholder="Description" />
           <input name="amount" placeholder="₹" inputMode="numeric" required />
